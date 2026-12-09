@@ -1,0 +1,69 @@
+Swarm TV
+Copyright Jonathan Jackson
+
+Swarm TV includes source from Swarm Pro, also by Jonathan Jackson, under the GNU GPL version 3.
+
+Android Jetpack (AndroidX lifecycle, Compose, Material, navigation, WorkManager, biometric, media3 and supporting libraries)
+Copyright The Android Open Source Project
+Apache License 2.0
+https://android.googlesource.com/platform/frameworks/support/
+https://github.com/androidx/media
+
+Kotlin and Kotlin coroutines
+Copyright JetBrains and contributors
+Apache License 2.0
+https://github.com/JetBrains/kotlin
+https://github.com/Kotlin/kotlinx.coroutines
+
+WireGuard Android tunnel
+Copyright WireGuard LLC
+Apache License 2.0
+https://git.zx2c4.com/wireguard-android/
+The tunnel contains wireguard-go under the MIT licence.
+https://git.zx2c4.com/wireguard-go/
+
+libtorrent and libtorrent4j
+Copyright Arvid Norberg and contributors (libtorrent), Alden Torres (libtorrent4j)
+libtorrent is BSD-3-Clause and libtorrent4j is MIT.
+https://github.com/arvidn/libtorrent
+https://github.com/aldenml/libtorrent4j
+
+Jellyfin Media3 FFmpeg decoder
+Copyright Jellyfin contributors
+The decoder package is GPL-3.0. FFmpeg licensing depends on the configured build and includes LGPL-2.1-or-later / GPL-3.0 terms.
+https://github.com/jellyfin/jellyfin-androidx-media
+https://ffmpeg.org/legal.html
+
+OkHttp and Okio
+Copyright Square and contributors
+Apache License 2.0
+https://github.com/square/okhttp
+https://github.com/square/okio
+
+jsoup
+Copyright Jonathan Hedley and contributors
+MIT licence
+https://github.com/jhy/jsoup
+
+ZXing and ZXing Android Embedded
+Copyright ZXing authors and JourneyApps
+Apache License 2.0
+https://github.com/zxing/zxing
+https://github.com/journeyapps/zxing-android-embedded
+
+Reorderable
+Copyright Calvin Li and contributors
+Apache License 2.0
+https://github.com/Calvin-LL/Reorderable
+
+Desugar JDK libraries
+Copyright The Android Open Source Project
+GPL-2.0 with the Classpath Exception
+https://github.com/google/desugar_jdk_libs
+
+Optional title translation
+Bergamot (MPL-2.0), Marian (MIT), SentencePiece and Ruy (Apache License 2.0)
+https://github.com/browsermt/bergamot-translator
+https://github.com/marian-nmt/marian
+https://github.com/google/sentencepiece
+https://github.com/google/ruy

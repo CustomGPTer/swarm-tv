@@ -1,0 +1,16 @@
+<resources>
+    <!-- Android 12+ splash: the Swarm TV honeycomb on its black tile, on the app's white background, so there is no flash. -->
+    <style name="Theme.Swarm" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#071221</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowSplashScreenBackground">#071221</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_fg</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#091D37</item>
+    </style>
+    <style name="Theme.Swarm.Player" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+</resources>
