@@ -54,3 +54,5 @@ Swarm TV is free software under the GNU General Public License v3. Its source co
 ---
 
 Swarm TV is developed by Jonathan Jackson and is one of the free Android apps at [Torus Apps](https://torusapps.com/), all with no adverts and no tracking. Questions: [hello@torusapps.com](mailto:hello@torusapps.com).
+
+If it's useful to you, you can [buy me a coffee](https://torusapps.com/coffee?from=github). Even one helps, and nothing is ever locked.
