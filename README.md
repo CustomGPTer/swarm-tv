@@ -12,12 +12,26 @@
 
 Swarm TV is Swarm Pro made for Android TV and the remote, and it runs on phones too: torrent search and downloads, a VPN safety net that pauses everything if your VPN drops, video and music players built in, and an optional PIN or fingerprint lock. No adverts and nothing to unlock.
 
-- Everything in Swarm Pro, laid out for the TV remote
-- Downloads pause the moment your VPN drops, with a built-in WireGuard option
-- Watch and listen in the app, with an optional PIN or fingerprint lock
-- No accounts, no adverts, no tracking
+### Made for the TV
 
-> **Please read before you download:** Some uses of Swarm TV can break the law. [What the law says](https://torusapps.com/law/#swarm-tv).
+- **Remote-first layout:** Every screen works with the D-pad, on Android TV, Google TV, phones and tablets.
+- **Video and music players:** Watch and listen inside Swarm TV, with your own music library if you allow it.
+- **TV PIN lock:** An optional PIN or fingerprint to open the app, with a PIN screen sized for TVs.
+- **Send from your phone:** Share a magnet link or a .torrent file to Swarm TV, or scan a QR code on a phone.
+
+### Downloading safely
+
+- **Pause if the VPN drops:** Every download and seed stops the moment your VPN disconnects and carries on when it is back.
+- **VPN check:** The Transfers screen shows whether your VPN is covering Swarm TV properly.
+- **Search built in:** The Internet Archive and Linux Tracker out of the box, with your own Torznab or Jackett sources if you add them.
+- **RSS feeds and watches:** Follow a feed and let new items join the queue by themselves.
+
+### Keeping things tidy
+
+- **Backups you control:** Back up settings, searches and feeds to a file, without VPN keys or passwords.
+- **Careful deletes:** Files are checked again before they are deleted, so a replaced file is kept.
+- **Mobile data cap:** Set a limit so a big download can't use up your data.
+- **Background DHT off by default:** The DHT index only builds when you switch it on.
 
 ## Download the Swarm TV APK
 
