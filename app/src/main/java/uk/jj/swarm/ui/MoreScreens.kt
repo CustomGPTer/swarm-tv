@@ -91,6 +91,7 @@ fun SourcesScreen(nav: NavHostController) {
                         Text(r.name, fontSize = 16.sp)
                         if (r.review) Text("Review the address and credentials", color = MaterialTheme.colorScheme.tertiary, fontSize = 12.sp)
                         Text(checks[SourceHealth.keyOf(r)].line((if (r.type == "torznab") "Torznab / Jackett · " else "Website · ") + r.url), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (uk.jj.swarm.engine.PlainHttp.risky(r.url)) Text("Not encrypted (http://): your VPN company or internet provider can see what you search for through it. Edit it to the https:// address if the site has one.", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
                     }
                     Switch(r.enabled, { on -> scope.launch(Dispatchers.IO) { Db.get(ctx).setSourceEnabled(r.id, on); reload++ } }, enabled = !r.review)
                     IconButton(onClick = { editing = r; add = true }, modifier = Modifier.tvFocus()) { Icon(Icons.Filled.Edit, "Edit source") }
@@ -153,6 +154,9 @@ private fun AddSourceDialog(existing: SourceRow?, onClose: () -> Unit, onSaved: 
     var key by remember { mutableStateOf(existing?.apikey ?: "") }
     var status by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    // 1.0.5: an http:// address outside the home network gets a warning first, with the https:// form offered if it works.
+    var plainWarned by remember { mutableStateOf<String?>(null) }
+    var httpsAlt by remember { mutableStateOf<String?>(null) }
 
     fun row(): SourceRow? {
         val u = url.trim()
@@ -176,11 +180,22 @@ private fun AddSourceDialog(existing: SourceRow?, onClose: () -> Unit, onSaved: 
                 visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password), modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
             if (status.isNotBlank()) Text(status, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
+            if (plainWarned == url.trim() && uk.jj.swarm.engine.PlainHttp.risky(url)) {
+                Text(uk.jj.swarm.engine.PlainHttp.WARNING + (if (httpsAlt != null) " This site works with https://." else " This site didn't answer on https://, so it may only have http://."),
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
+                if (httpsAlt != null) TextButton(onClick = { url = httpsAlt!!; httpsAlt = null; plainWarned = null }, modifier = Modifier.tvFocus()) { Text("Use https:// instead") }
+            }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
         }
     }, confirmButton = {
+        val warned = plainWarned == url.trim() && uk.jj.swarm.engine.PlainHttp.risky(url)
         TextButton(enabled = !busy, onClick = {
             val r = row() ?: return@TextButton
+            if (uk.jj.swarm.engine.PlainHttp.risky(url) && plainWarned != url.trim()) {
+                val u = url.trim(); busy = true
+                scope.launch { httpsAlt = withContext(Dispatchers.IO) { uk.jj.swarm.engine.PlainHttp.httpsWorks(u) }; plainWarned = u; busy = false }
+                return@TextButton
+            }
             busy = true
             scope.launch {
                 val saved = withContext(Dispatchers.IO) {
@@ -194,7 +209,7 @@ private fun AddSourceDialog(existing: SourceRow?, onClose: () -> Unit, onSaved: 
                 busy = false
                 if (saved) onSaved() else status = "Could not save your source. Check the address and try again."
             }
-        }, modifier = Modifier.tvFocus()) { Text("Save") }
+        }, modifier = Modifier.tvFocus()) { Text(if (warned) "Keep http:// and save" else "Save") }
     }, dismissButton = {
         Row {
             TextButton(enabled = !busy, onClick = {
@@ -259,6 +274,7 @@ fun RssScreen(nav: NavHostController) {
                         Text(r.name, fontSize = 16.sp)
                         if (r.review) Text("Review the feed address before use", color = MaterialTheme.colorScheme.tertiary, fontSize = 12.sp)
                         Text(r.url, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (uk.jj.swarm.engine.PlainHttp.risky(r.url)) Text("Not encrypted (http://): your VPN company or internet provider can see this feed. Use its https:// address if it has one.", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
                         Text((if (r.filter.isBlank()) "Everything" else "Filter: ${r.filter}") + " · " + (if (r.auto) "downloads automatically" else "notifies only") + " · checked " + (if (r.lastCheck > 0) Fmt.age(r.lastCheck) else "never"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     IconButton(onClick = { editing = r; add = true }, modifier = Modifier.tvFocus()) { Icon(Icons.Filled.Edit, "Edit feed") }
@@ -273,6 +289,8 @@ fun RssScreen(nav: NavHostController) {
         var url by remember { mutableStateOf(existing?.url.orEmpty()) }
         var filter by remember { mutableStateOf(existing?.filter.orEmpty()) }
         var auto by remember { mutableStateOf(existing?.auto ?: false) }
+        var plainWarned by remember { mutableStateOf<String?>(null) }; var httpsAlt by remember { mutableStateOf<String?>(null) }; var busy by remember { mutableStateOf(false) }
+        val warned = plainWarned == url.trim() && uk.jj.swarm.engine.PlainHttp.risky(url)
         fun close() { add = false; editing = null }
         AlertDialog(onDismissRequest = ::close, title = { Text(if (existing == null) "Add a feed" else "Edit feed") }, text = {
             Column {
@@ -282,12 +300,21 @@ fun RssScreen(nav: NavHostController) {
                 Text("Words that must all appear in the title. Put - in front of a word to exclude it. Empty means everything.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
                 Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) { Text("Download matches automatically", modifier = Modifier.weight(1f)); Switch(auto, { auto = it }) }
                 Text("Items already in the feed when you add it are skipped. Only new ones count.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (warned) {
+                    Text(uk.jj.swarm.engine.PlainHttp.WARNING + (if (httpsAlt != null) " This feed works with https://." else " This feed didn't answer on https://, so it may only have http://."),
+                        fontSize = 13.sp, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
+                    if (httpsAlt != null) TextButton(onClick = { url = httpsAlt!!; httpsAlt = null; plainWarned = null }, modifier = Modifier.tvFocus()) { Text("Use https:// instead") }
+                }
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
             }
-        }, confirmButton = { TextButton(onClick = {
+        }, confirmButton = { TextButton(enabled = !busy, onClick = {
             val address = url.trim()
             val parsed = runCatching { java.net.URI(address) }.getOrNull()
             if (parsed?.scheme?.lowercase() !in setOf("http", "https") || parsed?.host.isNullOrBlank()) {
                 Ui.say("Enter a valid HTTP or HTTPS feed address.")
+            } else if (uk.jj.swarm.engine.PlainHttp.risky(address) && plainWarned != address) {
+                busy = true
+                scope.launch { httpsAlt = withContext(Dispatchers.IO) { uk.jj.swarm.engine.PlainHttp.httpsWorks(address) }; plainWarned = address; busy = false }
             } else scope.launch {
                 val saved = withContext(Dispatchers.IO) {
                     runCatching {
@@ -299,7 +326,7 @@ fun RssScreen(nav: NavHostController) {
                 }
                 if (saved) { reload++; close() } else Ui.say("Could not save this feed.")
             }
-        }, modifier = Modifier.tvFocus()) { Text("Save") } },
+        }, modifier = Modifier.tvFocus()) { Text(if (warned) "Keep http:// and save" else "Save") } },
             dismissButton = { TextButton(onClick = ::close, modifier = Modifier.tvFocus()) { Text("Cancel") } })
     }
 }
@@ -432,9 +459,14 @@ fun AboutScreen(nav: NavHostController) {
                 Column { Text("Swarm TV", fontSize = 24.sp, fontWeight = FontWeight.Bold); Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · libtorrent $engine", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant); Text(uk.jj.swarm.TorusLinks.DEVELOPER, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             SectionTitle(Icons.Filled.Backup, "Backup")
+            var backupNote by remember { mutableStateOf(false) }
             ValueRow("Save a backup file", "", "Portable settings, torrent links, sources and feeds. Credentials, private tracker links and device paths are excluded.") {
-                Actions.launchPicker(export, "swarm-backup.json")
+                backupNote = true
             }
+            if (backupNote) AlertDialog(onDismissRequest = { backupNote = false }, title = { Text("Save a backup file") },
+                text = { Text("This file isn't encrypted. It lists your torrent links, sources and feeds. Keep it somewhere private, and delete it once you've restored it.") },
+                confirmButton = { TextButton(onClick = { backupNote = false; Actions.launchPicker(export, "swarm-backup.json") }, modifier = Modifier.tvFocus()) { Text("Save") } },
+                dismissButton = { TextButton(onClick = { backupNote = false }, modifier = Modifier.tvFocus()) { Text("Cancel") } })
             ValueRow("Restore from a backup file", "", "Validates the file first. Download links wait until storage is available.") {
                 Actions.launchPicker(restore, arrayOf("application/json", "*/*"))
             }

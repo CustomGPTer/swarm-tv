@@ -95,7 +95,8 @@ fun VpnBanner(onSetup: () -> Unit, expanded: Boolean = false) {
                     Text(when (protection) {
                         Net.Protection.EXTERNAL -> "Using your existing Android VPN"
                         Net.Protection.WIREGUARD -> "WireGuard is connected"
-                        Net.Protection.VERIFYING -> "Waiting for a VPN route that covers Swarm TV."
+                        Net.Protection.VERIFYING -> if (uk.jj.swarm.engine.VpnCheck.leaky) "Your VPN app isn't hiding your IP address. It may be an ad blocker, firewall or traffic monitor rather than a VPN, so torrent traffic stays paused. Use a real VPN or the built-in WireGuard."
+                            else "Waiting for a VPN route that covers Swarm TV."
                         else -> "Torrent traffic is paused."
                     }, color = ink, fontSize = if (tv) 15.sp else 12.sp, lineHeight = if (tv) 20.sp else 16.sp)
                 }

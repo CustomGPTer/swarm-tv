@@ -39,6 +39,7 @@ object Net {
         if (manager != null) return
         val cm = context.getSystemService(ConnectivityManager::class.java)
         manager = cm
+        VpnCheck.attach(context)
         cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) = refresh()
             override fun onLost(network: Network) {
@@ -119,7 +120,9 @@ object Net {
                 !covers(links, false) || (requiresV6 && !v6)) null
             else Route(network, device, v6)
         }
-        val fresh = candidate?.takeIf { !wireGuard || handshakeIsCurrent() }
+        // 1.0.5: another app's VPN that doesn't hide your address (an ad blocker, firewall or monitor) isn't protection.
+        VpnCheck.seen(cm, vpnDetected && !wireGuard && !switching, network, physical.keys.firstOrNull(), connected)
+        val fresh = candidate?.takeIf { !wireGuard || handshakeIsCurrent() }?.takeIf { wireGuard || !VpnCheck.leaky }
         val now = SystemClock.elapsedRealtime()
         val routed = if (fresh == null) null else if (boundNetwork == fresh.network) fresh
             else if (lastBind == 0L || now - lastBind >= 150) {
