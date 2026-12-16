@@ -1,12 +1,9 @@
-## Swarm TV 1.0.4
+## Swarm TV 1.0.5
 
-The first release on torusapps.com.
+Privacy and security fixes.
 
-A private torrent client with built-in video and music players, made for Android TV and phones.
+- An Android VPN app that doesn't hide your address (an ad blocker, firewall or traffic monitor) no longer counts as VPN protection, so torrent traffic stays paused and the VPN banner says why. The built-in WireGuard is unaffected
+- Sources and feeds that start with http:// are flagged as not encrypted, with the https:// address offered when the site has it
+- Saving a backup file says first that it isn't encrypted
 
-- Everything in Swarm Pro, laid out for the TV remote
-- Downloads pause the moment your VPN drops, with a built-in WireGuard option
-- Watch and listen in the app, with an optional PIN or fingerprint lock
-- No accounts, no adverts, no tracking
-
-Download SwarmTV.apk below, or from https://torusapps.com/swarm-tv/
+Installs over the earlier version and keeps everything.
