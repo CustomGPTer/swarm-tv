@@ -37,6 +37,7 @@ Swarm TV is Swarm Pro made for Android TV and the remote, and it runs on phones 
 
 - **Official download:** [torusapps.com/swarm-tv](https://torusapps.com/swarm-tv/), where you confirm you have read the note above before the APK downloads.
 - **Needs:** Android 10 or later. **Works on:** Android TV.
+- **Update box:** When a new version is out on torusapps.com, a box offers Update now or Later. Update now downloads it, checks it is genuine and installs it; Later asks again the next time the app is opened.
 - **Updates:** the free [Torus Apps](https://torusapps.com/torusapps/) app installs every Torus app and keeps them up to date.
 
 ## Privacy
