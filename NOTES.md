@@ -1,9 +1,8 @@
-## Swarm TV 1.0.5
+Swarm TV 1.0.6: the app now updates itself.
 
-Privacy and security fixes.
-
-- An Android VPN app that doesn't hide your address (an ad blocker, firewall or traffic monitor) no longer counts as VPN protection, so torrent traffic stays paused and the VPN banner says why. The built-in WireGuard is unaffected
-- Sources and feeds that start with http:// are flagged as not encrypted, with the https:// address offered when the site has it
-- Saving a backup file says first that it isn't encrypted
+- Swarm TV now updates itself. When a new version is out on torusapps.com, a box on the home screen offers Update now and Later.
+- Update now downloads the new version from torusapps.com, checks it is genuine and installs it. Your transfers, sources and settings stay, and transfers carry on when the app opens again.
+- Later asks again the next time the app is opened.
+- To check, the app reads torusapps.com's public, signed list of apps when it opens (at most once an hour). Nothing about you is sent. The first update asks you to allow Swarm TV to install apps.
 
 Installs over the earlier version and keeps everything.
