@@ -49,6 +49,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.launch
 import androidx.core.os.BundleCompat
@@ -64,6 +65,8 @@ import uk.jj.swarm.ui.*
 class MainActivity : androidx.fragment.app.FragmentActivity() {
     companion object {
         @JvmStatic var openingOff = false
+        @Volatile var current: MainActivity? = null
+        @Volatile var visible = false
         private const val INCOMING_STATE = "swarm.incoming"
         private const val MAX_INCOMING = 32
         private const val MAX_INCOMING_CHARS = 65_536
@@ -119,6 +122,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     override fun onResume() {
         super.onResume()
         AppLock.checkReturn()
+        // Back from "Install unknown apps": carry on with the update if it's now allowed.
+        if (UpdateFlow.waitingForPermission && SelfUpdate.allowed(this)) { UpdateFlow.waitingForPermission = false; UpdateFlow.start(this) }
         applyScreenProtection()
     }
 
@@ -177,8 +182,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
     }
 
-    override fun onStart() { super.onStart(); Crawler.want("ui", true); if (Prefs.crawlMode == 3) Crawler.want("always", true) }
-    override fun onStop() { super.onStop(); Crawler.want("ui", false) }
+    override fun onStart() {
+        super.onStart(); current = this; visible = true
+        Crawler.want("ui", true); if (Prefs.crawlMode == 3) Crawler.want("always", true)
+        UpdateFlow.onAppOpened(this)
+    }
+    override fun onStop() { super.onStop(); visible = false; Crawler.want("ui", false) }
+    override fun onDestroy() { if (current === this) current = null; super.onDestroy() }
 }
 
 @Composable
@@ -232,6 +242,8 @@ fun Root() {
         SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 86.dp))
     }
     if (storageRequested) StorageDialog()
+    val route = nav.currentBackStackEntryAsState().value?.destination?.route
+    UpdatePopupHost(onboarded && !storageRequested && route == "home")
     if (!onboarded) Onboarding(
         onSetup = { Prefs.setB("onboarded", true); onboarded = true; nav.navigate("vpn") },
         onDone = { Prefs.setB("onboarded", true); onboarded = true },
