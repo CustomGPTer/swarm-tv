@@ -225,6 +225,11 @@ class PlayerActivity : ComponentActivity() {
         setIntent(intent); recreate()
     }
 
+    /** The screen stays on while a video plays, or is waiting for more of it to arrive, and may go off as usual once it is paused. */
+    private fun stayAwake(on: Boolean) {
+        if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -253,7 +258,6 @@ class PlayerActivity : ComponentActivity() {
         view.setShowNextButton(false); view.setShowPreviousButton(false)
         view.setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
         view.controllerShowTimeoutMs = 3500
-        view.keepScreenOn = true
         setContentView(view)
 
         // Status line under the spinner: says what is being waited for.
@@ -269,6 +273,11 @@ class PlayerActivity : ComponentActivity() {
         ui.post(statusTick)
 
         p.addListener(object : Player.Listener {
+            override fun onEvents(player: Player, events: Player.Events) {
+                if (!events.containsAny(Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED)) return
+                val busy = player.playbackState == Player.STATE_READY || player.playbackState == Player.STATE_BUFFERING
+                if (busy || !player.playWhenReady) stayAwake(player.playWhenReady)
+            }
             override fun onPlayerError(error: PlaybackException) {
                 if (isFinishing) return
                 AlertDialog.Builder(this@PlayerActivity)

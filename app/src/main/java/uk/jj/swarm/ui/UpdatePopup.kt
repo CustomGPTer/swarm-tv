@@ -43,8 +43,13 @@ object UpdateFlow {
     fun onAppOpened(ctx: Context) {
         popupShownFor = null
         opens++
+        check(ctx)
+    }
+
+    /** Asks torusapps.com for a newer version (calls a few seconds apart count as one). */
+    fun check(ctx: Context) {
         val now = System.currentTimeMillis()
-        if (now - lastCheck < 3_600_000L) return
+        if (now - lastCheck < 10_000L) return
         lastCheck = now
         val app = ctx.applicationContext
         scope.launch { withContext(Dispatchers.IO) { runCatching { SelfUpdate.check(app, fetch = false) } } }
@@ -88,6 +93,15 @@ fun UpdatePopupHost(ready: Boolean) {
     val ask by UpdateFlow.ask.collectAsState()
     val ver = st.version
     val newer = ver != null && (st.phase == SelfUpdate.Phase.IDLE || st.phase == SelfUpdate.Phase.READY)
+    // Left open on its home screen: look again every hour while the TV is showing it.
+    val updLife = (androidx.compose.ui.platform.LocalContext.current as? androidx.lifecycle.LifecycleOwner)?.lifecycle
+    androidx.compose.runtime.LaunchedEffect(ready) {
+        if (!(ready)) return@LaunchedEffect
+        while (true) {
+            kotlinx.coroutines.delay(3_600_000L)
+            if (updLife?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) != false) UpdateFlow.check(ctx)
+        }
+    }
     LaunchedEffect(newer, ready, ver, ask, UpdateFlow.opens) {
         if (!newer || !ready || ask != null || UpdateFlow.popupShownFor == ver) return@LaunchedEffect
         delay(1500)

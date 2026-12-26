@@ -18,8 +18,8 @@ android {
         applicationId = "uk.jj.swarmtv"
         minSdk = 29
         targetSdk = 34
-        versionCode = 7
-        versionName = "1.0.6"
+        versionCode = 9
+        versionName = "1.0.8"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64") }
     }
     signingConfigs {
