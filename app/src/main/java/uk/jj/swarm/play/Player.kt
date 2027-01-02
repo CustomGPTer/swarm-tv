@@ -15,6 +15,7 @@ import androidx.annotation.OptIn
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -22,12 +23,14 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.session.MediaController
 import androidx.media3.session.MediaSession
@@ -36,6 +39,7 @@ import androidx.media3.session.SessionToken
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.flow.MutableStateFlow
 import uk.jj.swarm.Db
+import uk.jj.swarm.Kind
 import uk.jj.swarm.Prefs
 import uk.jj.swarm.engine.Engine
 import uk.jj.swarm.engine.StreamInfo
@@ -170,11 +174,85 @@ class PlayerActivity : ComponentActivity() {
             val busy = p == null || p.playbackState == Player.STATE_BUFFERING || p.playbackState == Player.STATE_IDLE
             val t = if (!opened) (openNote ?: "Opening…") else if (busy && streaming) StreamStatus.text() else null
             status?.let { v -> v.text = t ?: ""; v.visibility = if (t == null) android.view.View.GONE else android.view.View.VISIBLE }
+            if (p != null) checkPicture(p)
             ui.postDelayed(this, 500)
         }
     }
     private var player: ExoPlayer? = null
     private var path = ""
+
+    // For noticing a video that plays with nothing to see, and saying so.
+    private val parsers = Parsers()
+    private val noPicture = NoPicture()
+    private var found = Picture.Found.FINE
+    private var firstPicture = false
+    private var told = false
+    private var box: AlertDialog? = null
+    private var waitingBox = false
+
+    /**
+     * Says so, once, when there is sound but no picture to go with it: one this player doesn't know or the device can't
+     * decode, or one that should have appeared by now. Waiting for a download is none of these, and neither is playing
+     * on with the screen off or in a small window.
+     */
+    private fun checkPicture(p: ExoPlayer) {
+        if (told || !opened || p.playerError != null || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        val sound = Picture.hasSound(p.currentTracks)
+        when (found) {
+            Picture.Found.NONE -> return tell("Can't show the picture",
+                (if (sound) "This player can play the sound, but it can't show the picture." else "This player can't show this video.") +
+                    " The picture is in a format it doesn't know or this device can't decode, or the file has no picture.\n\nAnother player app may be able to show it.",
+                if (sound) "Just the sound" else null)
+            Picture.Found.DOUBTFUL -> return tell("The picture may not show",
+                "This video has more colour detail than this device's decoder is made for, so the picture may be black or wrong.\n\nAnother player app may be able to show it.", "Play anyway")
+            Picture.Found.FINE -> { }
+        }
+        if (firstPicture || !p.playWhenReady) return
+        val stuck = parsers.stuckFor() > 1000
+        val all = p.totalBufferedDuration >= 3000 || (p.duration > 0 && p.bufferedPosition >= p.duration)
+        val playing = p.isPlaying && p.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)
+        if (!noPicture.tooLong(playing, p.playbackState == Player.STATE_BUFFERING && (all || stuck))) return
+        if (stuck) { told = true; cantPlay(Picture.DAMAGED); return }
+        waitingBox = true
+        tell("No picture yet", (if (playing) "The sound is playing, but no picture has appeared." else "This device hasn't shown any picture for this video yet.") +
+            "\n\nAnother player app may be able to show it.", if (playing) "Just the sound" else "Keep waiting")
+    }
+
+    /** Stops the video while it says [message]. [carryOn] is the button for playing it here all the same. */
+    private fun tell(title: String, message: String, carryOn: String?) {
+        told = true
+        player?.pause()
+        ask(title, message, carryOn)
+    }
+
+    private fun cantPlay(reason: String) = ask("Can't play this video", "$reason\n\nYou can try another player app.", null)
+
+    private fun ask(title: String, message: String, carryOn: String?) {
+        box?.dismiss()
+        val b = AlertDialog.Builder(this).setTitle(title).setMessage(message)
+            .setPositiveButton("Open with…") { _, _ -> openElsewhere(); finish() }
+            .setNegativeButton("Close") { _, _ -> finish() }
+            .setOnCancelListener { finish() }
+        if (carryOn != null) b.setNeutralButton(carryOn) { _, _ -> waitingBox = false; player?.play() }
+        box = b.show().apply {
+            listOf(AlertDialog.BUTTON_NEUTRAL, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_POSITIVE).forEach { which -> getButton(which)?.let { it.foreground = selected() } }
+            getButton(AlertDialog.BUTTON_POSITIVE)?.requestFocus()
+        }
+    }
+
+    /** An outline for the button the remote is on, which can be seen from across the room. */
+    private fun selected() = android.graphics.drawable.StateListDrawable().apply {
+        val d = resources.displayMetrics.density
+        addState(intArrayOf(android.R.attr.state_focused), android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = 6 * d; setColor(0x33FFFFFF); setStroke((2 * d).toInt().coerceAtLeast(2), 0xFFFFFFFF.toInt())
+        })
+    }
+
+    private fun openElsewhere() {
+        if (!path.startsWith("content://")) return uk.jj.swarm.Actions.openExternal(this, File(path))
+        try { startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(path), "video/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) } catch (e: Exception) { }
+    }
+
     @Volatile private var playHash: String? = null
     @Volatile private var openNote: String? = null
 
@@ -248,6 +326,7 @@ class PlayerActivity : ComponentActivity() {
         if (musicWasPlaying) Music.pause()
 
         val p = ExoPlayer.Builder(this, DefaultRenderersFactory(this).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(this, parsers))
             .setUsePlatformDiagnostics(false)
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
             .setHandleAudioBecomingNoisy(true).build()
@@ -279,13 +358,17 @@ class PlayerActivity : ComponentActivity() {
                 if (busy || !player.playWhenReady) stayAwake(player.playWhenReady)
             }
             override fun onPlayerError(error: PlaybackException) {
-                if (isFinishing) return
-                AlertDialog.Builder(this@PlayerActivity)
-                    .setTitle("Can't play this video")
-                    .setMessage((error.cause?.message ?: error.message ?: "Unknown error") + "\n\nYou can try another player app.")
-                    .setPositiveButton("Open with…") { _, _ -> if (isContent) try { startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(mediaUri, "video/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) } catch (e: Exception) { } else uk.jj.swarm.Actions.openExternal(this@PlayerActivity, file); finish() }
-                    .setNegativeButton("Close") { _, _ -> finish() }
-                    .setOnCancelListener { finish() }.show()
+                if (isFinishing || player !== p) return
+                cantPlay(Picture.reason(error))
+            }
+            override fun onTracksChanged(tracks: Tracks) {
+                found = Picture.look(tracks, !isContent && Kind.isAudio(file.name), Picture::decodes)
+                ui.post { if (player === p) checkPicture(p) }
+            }
+            override fun onRenderedFirstFrame() {
+                firstPicture = true
+                // It turned up after all.
+                if (waitingBox) { waitingBox = false; box?.dismiss(); box = null; p.play() }
             }
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_ENDED) { Db.get(this@PlayerActivity).savePosition(path, 0, p.duration.coerceAtLeast(0)); finish() }
@@ -317,7 +400,7 @@ class PlayerActivity : ComponentActivity() {
                     streaming = true; Engine.streaming.incrementAndGet()
                     if (playHash == null) { playHash = stream.hash; Engine.playBegin(stream.hash) }
                     Toast.makeText(this, "Playing while it downloads. It may pause to wait for data.", Toast.LENGTH_LONG).show()
-                    p.setMediaSource(ProgressiveMediaSource.Factory(DataSource.Factory { TorrentDataSource(stream) }).createMediaSource(MediaItem.fromUri(Uri.fromFile(file))))
+                    p.setMediaSource(ProgressiveMediaSource.Factory(DataSource.Factory { TorrentDataSource(stream) }, parsers).createMediaSource(MediaItem.fromUri(Uri.fromFile(file))))
                 } else {
                     val b = MediaItem.Builder().setUri(mediaUri)
                     if (subs.isNotEmpty()) b.setSubtitleConfigurations(subs)
@@ -365,7 +448,10 @@ class PlayerActivity : ComponentActivity() {
         if (showing == path) showing = null
         if (streaming) { streaming = false; Engine.streaming.decrementAndGet(); StreamStatus.clear() }
         playHash?.let { Engine.playEnd(it) }; playHash = null
-        player?.release(); player = null
+        box?.dismiss(); box = null
+        // Forgotten first: a player that is slow to let go reports that as an error, which has nothing to do with the video.
+        val old = player; player = null
+        old?.release()
         if (musicWasPlaying && Prefs.resumeMusic) Music.resume()
         super.onDestroy()
     }
@@ -396,6 +482,7 @@ object Music {
     fun get(ctx: Context): ExoPlayer {
         player?.let { return it }
         val p = ExoPlayer.Builder(ctx.applicationContext)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(ctx.applicationContext, Parsers()))
             .setUsePlatformDiagnostics(false)
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
             .setHandleAudioBecomingNoisy(true).build()
